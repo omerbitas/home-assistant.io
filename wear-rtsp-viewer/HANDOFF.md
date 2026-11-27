@@ -102,6 +102,10 @@ HA_URL='https://XXXX.ui.nabu.casa' HA_TOKEN='…' HA_CAMERA='camera.192_168_1_17
 ./build.sh
 ```
 
+- Tool versions used for every APK so far (Ubuntu 24.04 packages): aapt2 2.19-debian (`aapt`
+  1:14~beta1-2build3), apksigner 0.9 (`apksigner` 31.0.2-1ubuntu1), dx 1.16 (`dalvik-exchange`
+  10.0.0+r36-4), zipalign (`zipalign` 1:10.0.0+r36-1ubuntu2), OpenJDK javac 21.0.12.1 for the installed
+  APKs (21.0.13.1 on the latest rebuild), API 34 `android.jar` from the Sable android-platforms mirror.
 - **Java 8 bytecode only**: no lambdas or method references in app code. The old `dx` dexer can't handle
   `invokedynamic` (the test harnesses may use lambdas; they never go into the APK).
 - **Signing**: `build.sh` makes a debug keystore at `build/manual/debug.keystore` (or uses `$KEYSTORE`).
