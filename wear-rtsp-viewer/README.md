@@ -69,7 +69,8 @@ less battery):
 ## Building
 
 Without Gradle (this is how `release/RtspWatch.apk` was built). You need a JDK, the Debian/Ubuntu
-`aapt`, `apksigner`, `dalvik-exchange` and `zipalign` packages, and an API 34 `android.jar`:
+`aapt`, `apksigner`, `dalvik-exchange` and `zipalign` packages, and an API 34 `android.jar`;
+`sudo tools/setup-build-env.sh` installs all of them:
 
 ```sh
 ANDROID_JAR=/path/to/android-34/android.jar ./build.sh
@@ -79,3 +80,7 @@ ANDROID_JAR=/path/to/android-34/android.jar ./build.sh
 With Gradle, open this folder in Android Studio (or run `gradle assembleDebug`). The Gradle build
 hasn't been tested yet because Google's Maven repository couldn't be reached when this was written.
 The app has no third-party dependencies.
+
+Tests: `test/run-tests.sh` runs the RTSP and Home Assistant code end to end on the JVM against a test
+camera and a fake Home Assistant. For architecture, status and how to continue the work, see
+[`HANDOFF.md`](HANDOFF.md).
