@@ -147,8 +147,10 @@ final class HaLiveStream implements Runnable {
                 } else if (type.equals("result") && msg.optInt("id") == 1) {
                     if (msg.optBoolean("success")) return msg.getJSONObject("result").getString("url");
                     JSONObject error = msg.optJSONObject("error");
+                    // Name the camera: a renamed entity is the usual cause of "Camera not found".
                     throw new IOException("Home Assistant: "
-                            + (error != null ? error.optString("message") : "couldn't start the stream"));
+                            + (error != null ? error.optString("message") : "couldn't start the stream")
+                            + " (" + camera + ")");
                 }
             }
         } catch (JSONException e) {

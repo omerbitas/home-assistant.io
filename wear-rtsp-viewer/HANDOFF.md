@@ -30,8 +30,12 @@ screen shows the real error if it fails (see §8).
 - Watch: Galaxy Watch Ultra, LTE, **no rotating bezel**. Phone: Android (Samsung).
 - Camera: Eufy, `rtsp://<user>:<pass>@192.168.1.175/live0`. It sends H.264 1920×1088 at 15 fps plus AAC mono 16 kHz.
   RTP marker bits are unreliable, and sequence numbers are shared with audio (see §7).
-- Home Assistant with Nabu Casa remote access. The camera is a **Generic camera with only a stream
-  URL** (no still image URL), entity `camera.192_168_1_175`, "Preload camera stream" on.
+- Home Assistant with Nabu Casa remote access. Since late November 2026 the camera is
+  `camera.bedroom_carmel_camera` ("Carmel Camera", area Kids Room, Eufy Indoor Cam Pan&Tilt 4K) from
+  the **`eufy_home_security`** custom integration (supported_features 2 = stream). Before that it was
+  a Generic camera `camera.192_168_1_175` (stream URL only), which no longer exists. Renaming it broke
+  away mode with "Camera not found" / HTTP 404, so `HA_CAMERA` must match the current entity ID
+  (`{{ states.camera | map(attribute='entity_id') | list }}` in Developer Tools → Template).
 - Installs APKs with **Wear Installer 2** on the phone over Wi‑Fi debugging. Phone hotspot did not work for this.
 - Wants: fewest taps, short plain explanations, no surprises, and to be told what was not tested.
 
@@ -98,7 +102,8 @@ export ANDROID_JAR=$HOME/android-sdk/platforms/android-34/android.jar
 
 # Personal build (what the user installs):
 DEFAULT_STREAM_URL='rtsp://USER:PASS@192.168.1.175/live0' \
-HA_URL='https://XXXX.ui.nabu.casa' HA_TOKEN='…' HA_CAMERA='camera.192_168_1_175' \
+HA_URL='https://XXXX.ui.nabu.casa' HA_TOKEN='…' HA_CAMERA='camera.bedroom_carmel_camera' \
+KEYSTORE=/path/to/rtspwatch-signing.keystore \
 ./build.sh
 ```
 
@@ -108,12 +113,11 @@ HA_URL='https://XXXX.ui.nabu.casa' HA_TOKEN='…' HA_CAMERA='camera.192_168_1_17
   APKs (21.0.13.1 on the latest rebuild), API 34 `android.jar` from the Sable android-platforms mirror.
 - **Java 8 bytecode only**: no lambdas or method references in app code. The old `dx` dexer can't handle
   `invokedynamic` (the test harnesses may use lambdas; they never go into the APK).
-- **Signing**: `build.sh` makes a debug keystore at `build/manual/debug.keystore` (or uses `$KEYSTORE`).
-  **The keystore used for every APK the user has installed was lost when the build machine was reset.**
-  The next APK will be signed with a new key, so the watch will refuse it as an update. The user must
-  uninstall RTSP Watch once, then install. Nothing is lost, since the settings are baked in, but the
-  tile must be re-added. Keep the new keystore outside the build directory from now on
-  (e.g. `KEYSTORE=~/rtspwatch.keystore ./build.sh`) and back it up.
+- **Signing**: `build.sh` uses `$KEYSTORE`, or creates `build/manual/debug.keystore` (password and key
+  password `android`, alias `androiddebugkey`). The original key was lost in a machine reset, so the
+  29 Nov 2026 build was the first signed with **`rtspwatch-signing.keystore`**, which the user keeps.
+  Always build with `KEYSTORE=` pointing to it, or the watch refuses the update ("App not installed")
+  and the user must uninstall first.
 - The Gradle files are standard AGP 8.5, Java-only, with no dependencies. They should work in Android
   Studio but have never been built. The manifest has no `package` attribute (Gradle uses `namespace`);
   `build.sh` injects it.
@@ -183,7 +187,8 @@ and the image sent inline as RGB565.
 test/run-tests.sh      # ~1 min; needs tools/setup-build-env.sh. Expect "All tests passed." (13 checks)
 ```
 
-It covers `RtspClient` (H.264, H.265, AAC ×2, G.711, Digest, Basic, login errors) and `HaLiveStream`
+The JSON library is Ubuntu's `libandroid-json-java` (Android's own `org.json`); Maven Central wasn't
+reachable from the build machine. It covers `RtspClient` (H.264, H.265, AAC ×2, G.711, Digest, Basic, login errors) and `HaLiveStream`
 + `Fmp4` (login, wrong token, wrong camera, 15 fps pacing, clean video/audio decode), with ffmpeg as
 the decode reference. The fake Home Assistant follows Home Assistant's source (`stream/hls.py`,
 `stream/core.py`, `camera/__init__.py`), not a real install.
@@ -198,7 +203,7 @@ On the watch:
 | On-screen error | Meaning |
 |---|---|
 | "Home Assistant rejected the access token" | Token revoked or mistyped |
-| "Home Assistant: Camera not found" | `HA_CAMERA` is wrong |
+| "Home Assistant: Camera not found (camera.x)" / "camera … not found (HTTP 404)" | `HA_CAMERA` doesn't match an entity (e.g. it was renamed) |
 | "Home Assistant stream stopped (HTTP 404)" | Home Assistant stopped the stream (idle 30 s, or the camera went offline) |
 | `UnknownHostException` / `ConnectException` | Watch has no internet |
 | "failed to connect to /192.168.1.175" | Not on the home network: expected away from home without Home Assistant |
@@ -238,8 +243,10 @@ All commits are on the branch above; each message explains its change.
 
 ## 11. Next steps
 
-1. Get the user's feedback on the two latest builds (away mode; icon goes straight to live).
-2. Before sending any new APK, warn about the one-time uninstall caused by the lost signing key (§5).
+1. Get the user's feedback on the 29 Nov build (new camera ID; first build with the kept signing key,
+   so it needed one uninstall). It's still unconfirmed whether the `eufy_home_security` integration
+   serves `camera/stream` HLS; if not, the snapshot fallback should show pictures.
+2. Always sign with the user's `rtspwatch-signing.keystore` (§5).
 3. If away mode fails, read the on-screen error first. If it's slow or choppy, consider LL-HLS
    blocking reload or a lower-resolution camera stream.
 4. Optional: move the project into its own repository; set up a persistent, backed-up signing key.

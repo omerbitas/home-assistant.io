@@ -23,8 +23,8 @@ PY_WEB=$(pick "import aiohttp")
 [ -n "$PY_GST" ] && [ -n "$PY_WEB" ] || { echo "Missing GStreamer or aiohttp Python packages: run tools/setup-build-env.sh"; exit 1; }
 
 # Compile the app classes that run on a plain JVM, with stand-ins for two Android classes.
-JSON="$OUT/json.jar"
-curl -sSfL -o "$JSON" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+JSON=/usr/share/java/com.android.json.jar   # Android's own org.json (Ubuntu package libandroid-json-java)
+[ -f "$JSON" ] || { echo "Missing $JSON: run tools/setup-build-env.sh"; exit 1; }
 javac -nowarn -encoding UTF-8 -cp "$JSON" -d "$OUT/classes" stubs/android/net/Uri.java stubs/android/util/Base64.java \
     $SRC/RtspClient.java $SRC/AacConfig.java $SRC/Fmp4.java $SRC/HaLiveStream.java RtspHarness.java HaLiveHarness.java \
     2>&1 | grep -v -e "^Note:" -e JAVA_TOOL -e _JAVA_OPTIONS

@@ -50,7 +50,9 @@ final class HomeAssistant {
         }
         if (code != 200) {
             c.disconnect();
-            throw new IOException("Home Assistant: HTTP " + code);
+            throw new IOException(code == 404
+                    ? "Home Assistant: camera " + camera + " not found (HTTP 404)"
+                    : "Home Assistant: HTTP " + code);
         }
         return c;
     }
