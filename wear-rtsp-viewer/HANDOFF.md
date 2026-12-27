@@ -140,8 +140,13 @@ saved stream (NEW_TASK | CLEAR_TASK); back goes to the watch face.
 1. Request a Wi‑Fi network (`requestNetwork` TRANSPORT_WIFI). Wear OS otherwise routes through the
    phone's Bluetooth link, which can't reach the LAN. If Wi‑Fi comes up, bind the process to it.
    Wait 6 s when Home Assistant is configured, else 10 s, then fall back to the default network (LTE).
-2. If Home Assistant is configured and there's no Wi‑Fi, or a direct attempt already failed, use
-   **away mode**. Otherwise connect directly over RTSP.
+   Meanwhile `LanProbe` sends one RTSP OPTIONS to the camera's LAN address over the current
+   network (1.5 s timeout). If the camera answers, the watch is home: wait 6 s more for Wi‑Fi, then
+   go direct over whatever network there is. Home vs away never depends on the SSID or Wi‑Fi state.
+2. If Home Assistant is configured and there's no Wi‑Fi and the camera didn't answer, or a direct
+   attempt already failed, use **away mode**. Otherwise connect directly over RTSP.
+   If Wi‑Fi comes up later (while on Home Assistant), probe the camera over Wi‑Fi and switch to
+   direct if it answers.
 3. Away mode tries Home Assistant's **live stream** twice, then falls back to **snapshots**.
 4. After 3 failures in a row with no picture, stop and show "Can't reach the camera… Tap to try
    again" plus the last error (battery). After 5 minutes without a touch, pause.

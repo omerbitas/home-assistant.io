@@ -21,6 +21,8 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import javax.net.SocketFactory;
+
 /**
  * Full-screen live view. Sound starts off: tap to turn it on/off, swipe up/down for volume,
  * double-tap to switch between fit and fill, long-press for statistics, swipe right to go back.
@@ -31,6 +33,9 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
 
     private static final long WIFI_TIMEOUT_MS = 10000;
     private static final long WIFI_TIMEOUT_AWAY_MS = 6000;
+    /** Extra wait for Wi-Fi once the camera answered on its LAN address (i.e. we're at home). */
+    private static final long WIFI_TIMEOUT_HOME_MS = 6000;
+    private static final int PROBE_TIMEOUT_MS = 1500;
     private static final long RETRY_DELAY_MS = 3000;
     private static final long IDLE_TIMEOUT_MS = 5 * 60 * 1000;
     private static final int MAX_FAILURES = 3;
@@ -65,6 +70,11 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     private ImageView awayView;
     private boolean onWifi;
     private int directFailures;
+    /** The camera answered on its LAN address over the default network (Bluetooth/phone or LTE). */
+    private boolean lanReachable;
+    private boolean homeWaitDone;
+    /** Bumped on every new network attempt, so results of older probes are ignored. */
+    private int probeGeneration;
 
     private RtspClient client;
     private Thread clientThread;
@@ -207,6 +217,8 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         failuresWithoutPicture = 0;
         awayStarted = false;
         liveFailures = 0;
+        lanReachable = false;
+        homeWaitDone = false;
         requestWifi(); // starts the stream once a network is ready
     }
 
@@ -249,6 +261,8 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         failuresWithoutPicture = 0;
         awayStarted = false;
         liveFailures = 0;
+        lanReachable = false;
+        homeWaitDone = false;
         paused = false;
         findViewById(R.id.root).setKeepScreenOn(true);
         restartIdleTimer();
@@ -278,14 +292,21 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         showStatus(getString(R.string.connecting_wifi));
         networkCallback = new ConnectivityManager.NetworkCallback() {
             @Override
-            public void onAvailable(Network network) {
+            public void onAvailable(final Network network) {
                 connectivity.bindProcessToNetwork(network);
                 handler.post(new Runnable() {
                     @Override
                     public void run() {
                         handler.removeCallbacks(networkFallback);
+                        // Wi-Fi came up after we had already started without it (e.g. on Home
+                        // Assistant): switch to the camera directly if it answers over Wi-Fi.
+                        boolean late = networkReady && !onWifi;
                         onWifi = true;
-                        onNetworkReady();
+                        if (late) {
+                            switchToWifi(network);
+                        } else {
+                            onNetworkReady();
+                        }
                     }
                 });
             }
@@ -293,6 +314,12 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
             @Override
             public void onLost(Network network) {
                 connectivity.bindProcessToNetwork(null);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        onWifi = false; // a later reconnect counts as late Wi-Fi again
+                    }
+                });
             }
         };
         NetworkRequest request = new NetworkRequest.Builder()
@@ -301,14 +328,76 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         connectivity.requestNetwork(request, networkCallback);
         // With Home Assistant as a fallback there's less reason to wait long for Wi-Fi.
         handler.postDelayed(networkFallback, homeAssistant != null ? WIFI_TIMEOUT_AWAY_MS : WIFI_TIMEOUT_MS);
+        probeDefaultNetwork();
+    }
+
+    /**
+     * Home vs away shouldn't depend on Wi-Fi coming up in time: at home the watch often stays on
+     * the phone's Bluetooth link. So, while waiting for Wi-Fi, check whether the camera answers on
+     * its LAN address over whatever network the watch has now. If it does, we're home.
+     */
+    private void probeDefaultNetwork() {
+        if (homeAssistant == null) return; // no away mode: the app goes direct anyway
+        final Network active = connectivity.getActiveNetwork();
+        final SocketFactory factory = active != null ? active.getSocketFactory() : null;
+        final int generation = ++probeGeneration;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = LanProbe.reachable(url, factory, PROBE_TIMEOUT_MS);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (generation == probeGeneration && ok) lanReachable = true;
+                    }
+                });
+            }
+        }, "lan-probe").start();
     }
 
     private final Runnable networkFallback = new Runnable() {
         @Override
         public void run() {
+            if (!onWifi && lanReachable && !homeWaitDone) {
+                // At home but Wi-Fi isn't up yet: give it a little longer, it's much faster than
+                // Bluetooth. If it still doesn't come, stream directly over the current network.
+                homeWaitDone = true;
+                handler.postDelayed(this, WIFI_TIMEOUT_HOME_MS);
+                return;
+            }
             onNetworkReady();
         }
     };
+
+    /** Wi-Fi arrived late: move to the direct stream if the camera answers over it. */
+    private void switchToWifi(final Network network) {
+        if (!started || paused) return;
+        final int generation = ++probeGeneration;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = LanProbe.reachable(url, network.getSocketFactory(), PROBE_TIMEOUT_MS);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (generation != probeGeneration || !started || paused || !onWifi) return;
+                        if (!ok) {
+                            // Some other Wi-Fi (not home): keep using Home Assistant.
+                            if (directFailures == 0) directFailures = 1;
+                            return;
+                        }
+                        stopSession();
+                        directFailures = 0;
+                        liveFailures = 0;
+                        failuresWithoutPicture = 0;
+                        awayStarted = false;
+                        lanReachable = true;
+                        startSession();
+                    }
+                });
+            }
+        }, "lan-probe-wifi").start();
+    }
 
     private void onNetworkReady() {
         if (!started || networkReady) return;
@@ -351,9 +440,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
 
     private void startSession() {
         if (!started || paused || !networkReady || surface == null || hasSession()) return;
-        // The camera's LAN address only works on Wi-Fi; otherwise (or if it failed) use Home Assistant:
+        // Go direct on Wi-Fi, or when the camera answered on its LAN address over the current network
+        // (at home on the phone's Bluetooth link). Otherwise, or if direct failed, use Home Assistant:
         // its live stream (video and sound), or its snapshots if the live stream keeps failing.
-        if (homeAssistant != null && (!onWifi || directFailures > 0)) {
+        if (homeAssistant != null && ((!onWifi && !lanReachable) || directFailures > 0)) {
             if (liveFailures < MAX_LIVE_FAILURES) {
                 startLiveSession();
             } else {
