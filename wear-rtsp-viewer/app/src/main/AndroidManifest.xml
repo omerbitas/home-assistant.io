@@ -36,6 +36,18 @@
             android:exported="true"
             android:taskAffinity=".main" />
 
+        <!-- Second launcher entry: the setup screen (camera URL, Home Assistant), any time. -->
+        <activity-alias
+            android:name=".SetupLauncher"
+            android:exported="true"
+            android:label="@string/setup_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- App icon and tile entry point: straight to the live view of the saved camera. -->
         <activity
             android:name=".LiveActivity"

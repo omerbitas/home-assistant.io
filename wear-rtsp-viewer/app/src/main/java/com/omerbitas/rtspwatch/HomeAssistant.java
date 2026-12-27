@@ -1,6 +1,7 @@
 package com.omerbitas.rtspwatch;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
@@ -29,13 +30,49 @@ final class HomeAssistant {
         this.camera = camera;
     }
 
-    /** Returns the configured Home Assistant access, or null if there is none. */
+    static final String PREFS = "home_assistant";
+    static final String KEY_URL = "url";
+    static final String KEY_TOKEN = "token";
+    static final String KEY_CAMERA = "camera";
+
+    /**
+     * Returns the configured Home Assistant access, or null if there is none. Settings entered on
+     * the watch (setup screen) win; otherwise the values baked in at build time are used.
+     */
     static HomeAssistant fromResources(Context context) {
-        String url = context.getString(R.string.ha_url).trim();
-        String token = context.getString(R.string.ha_token).trim();
-        String camera = context.getString(R.string.ha_camera).trim();
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String url = prefs.getString(KEY_URL, context.getString(R.string.ha_url)).trim();
+        String token = prefs.getString(KEY_TOKEN, context.getString(R.string.ha_token)).trim();
+        String camera = prefs.getString(KEY_CAMERA, context.getString(R.string.ha_camera)).trim();
         if (url.isEmpty() || token.isEmpty() || camera.isEmpty()) return null;
+        if (!url.contains("://")) url = "https://" + url;
         return new HomeAssistant(url, token, camera);
+    }
+
+    /** Saves the settings entered on the watch. An empty token keeps the saved one. */
+    static void save(Context context, String url, String token, String camera) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        SharedPreferences.Editor e = prefs.edit();
+        e.putString(KEY_URL, url.trim());
+        if (!token.trim().isEmpty()) e.putString(KEY_TOKEN, token.trim());
+        e.putString(KEY_CAMERA, camera.trim());
+        e.apply();
+    }
+
+    static String savedUrl(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_URL, context.getString(R.string.ha_url));
+    }
+
+    static String savedCamera(Context context) {
+        String fallback = context.getString(R.string.ha_camera);
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_CAMERA, fallback.isEmpty() ? "camera.bedroom_carmel_camera" : fallback);
+    }
+
+    static boolean hasToken(Context context) {
+        return !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_TOKEN, context.getString(R.string.ha_token)).trim().isEmpty();
     }
 
     private HttpURLConnection open(String path) throws IOException {

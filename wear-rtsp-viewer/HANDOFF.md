@@ -48,6 +48,15 @@ Profile → Security. If you need them, ask the user. The token can be revoked t
 The APK file itself contains them: don't publish personal builds. `release/RtspWatch.apk` is the
 generic build with nothing baked in.
 
+## 3a. Settings entered on the watch (since 27 Dec 2026)
+
+The "Camera setup" launcher entry (and the stream list) has a Home Assistant section: URL, access
+token, camera entity. They're kept in SharedPreferences `home_assistant` and win over the
+build-time strings, so a generic APK works for the user with nothing baked in. The camera URL is
+added in the same screen. adb extras `ha_url`, `ha_token`, `ha_camera` (with `add_url`) set them
+from a computer. The 27 Dec build is signed with a new debug key, so the old app must be
+uninstalled first.
+
 ## 4. Files
 
 ```

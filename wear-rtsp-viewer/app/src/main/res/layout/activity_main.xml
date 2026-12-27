@@ -73,5 +73,66 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="@string/add" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:text="@string/ha_title"
+            android:textColor="#FF03A9F4"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/ha_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="#FFBDBDBD"
+            android:textSize="11sp" />
+
+        <EditText
+            android:id="@+id/ha_url_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/ha_url_hint"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:textColor="#FFFFFFFF"
+            android:textColorHint="#FF757575"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/ha_token_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:hint="@string/ha_token_hint"
+            android:importantForAutofill="no"
+            android:inputType="textPassword"
+            android:textColor="#FFFFFFFF"
+            android:textColorHint="#FF757575"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/ha_camera_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:hint="@string/ha_camera_hint"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions"
+            android:textColor="#FFFFFFFF"
+            android:textColorHint="#FF757575"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/ha_save_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/ha_save" />
     </LinearLayout>
 </ScrollView>

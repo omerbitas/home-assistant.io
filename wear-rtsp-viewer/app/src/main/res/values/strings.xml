@@ -22,6 +22,16 @@
     <string name="ha_url" translatable="false"></string>
     <string name="ha_token" translatable="false"></string>
     <string name="ha_camera" translatable="false"></string>
+    <string name="setup_label">Camera setup</string>
+    <string name="ha_title">Home Assistant (away)</string>
+    <string name="ha_status_set">Set up</string>
+    <string name="ha_status_unset">Not set up: needed away from home</string>
+    <string name="ha_url_hint">https://xxxx.ui.nabu.casa</string>
+    <string name="ha_token_hint">Access token (blank keeps saved)</string>
+    <string name="ha_camera_hint">camera.bedroom_carmel_camera</string>
+    <string name="ha_save">Save</string>
+    <string name="ha_saved">Saved</string>
+    <string name="ha_missing">Enter the URL, token and camera</string>
     <string name="away_mode">Away from home: via Home Assistant</string>
     <string name="sound_home_only">Sound is only available at home</string>
     <string name="paused">Paused to save battery.\nTap to continue.</string>

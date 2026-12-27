@@ -20,8 +20,13 @@ import java.util.List;
  * <p>The app icon opens the live view directly ({@link LiveActivity}); this list only appears
  * when no stream is saved yet.
  *
- * <p>Streams can also be added from a computer instead of the watch keyboard:
- * {@code adb shell am start -n com.omerbitas.rtspwatch/.MainActivity --es add_url "rtsp://..."}
+ * <p>Also the setup screen for Home Assistant (viewing away from home): URL, access token and
+ * camera entity are entered here and kept on the watch, so no secret has to be built into the APK.
+ * The "Camera setup" launcher entry opens this screen any time.
+ *
+ * <p>Everything can also be set from a computer instead of the watch keyboard:
+ * {@code adb shell am start -n com.omerbitas.rtspwatch/.MainActivity --es add_url "rtsp://..."
+ * --es ha_url "https://....ui.nabu.casa" --es ha_token "..." --es ha_camera "camera.x"}
  */
 public class MainActivity extends Activity {
 
@@ -32,6 +37,10 @@ public class MainActivity extends Activity {
     private TextView empty;
     private TextView hint;
     private EditText input;
+    private EditText haUrl;
+    private EditText haToken;
+    private EditText haCamera;
+    private TextView haStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,6 +66,19 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        haUrl = findViewById(R.id.ha_url_input);
+        haToken = findViewById(R.id.ha_token_input);
+        haCamera = findViewById(R.id.ha_camera_input);
+        haStatus = findViewById(R.id.ha_status);
+        haUrl.setText(HomeAssistant.savedUrl(this));
+        haCamera.setText(HomeAssistant.savedCamera(this));
+        findViewById(R.id.ha_save_button).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                saveHomeAssistant(haUrl.getText().toString(), haToken.getText().toString(),
+                        haCamera.getText().toString());
+            }
+        });
         // Lets the rotating bezel / crown scroll the list.
         findViewById(R.id.scroll).requestFocus();
 
@@ -77,6 +99,30 @@ public class MainActivity extends Activity {
             intent.removeExtra(EXTRA_ADD_URL);
             addStream(url);
         }
+        String haUrlExtra = intent != null ? intent.getStringExtra("ha_url") : null;
+        if (haUrlExtra != null) {
+            String token = intent.getStringExtra("ha_token");
+            String camera = intent.getStringExtra("ha_camera");
+            intent.removeExtra("ha_url");
+            intent.removeExtra("ha_token");
+            intent.removeExtra("ha_camera");
+            saveHomeAssistant(haUrlExtra, token != null ? token : "",
+                    camera != null ? camera : HomeAssistant.savedCamera(this));
+            haUrl.setText(HomeAssistant.savedUrl(this));
+            haCamera.setText(HomeAssistant.savedCamera(this));
+        }
+    }
+
+    private void saveHomeAssistant(String url, String token, String camera) {
+        if (url.trim().isEmpty() || camera.trim().isEmpty()
+                || (token.trim().isEmpty() && !HomeAssistant.hasToken(this))) {
+            Toast.makeText(this, R.string.ha_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        HomeAssistant.save(this, url, token, camera);
+        haToken.getText().clear();
+        Toast.makeText(this, R.string.ha_saved, Toast.LENGTH_SHORT).show();
+        render();
     }
 
     private void addStream(String raw) {
@@ -96,6 +142,7 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         empty.setVisibility(streams.isEmpty() ? View.VISIBLE : View.GONE);
         hint.setVisibility(streams.isEmpty() ? View.GONE : View.VISIBLE);
+        haStatus.setText(HomeAssistant.fromResources(this) != null ? R.string.ha_status_set : R.string.ha_status_unset);
 
         int pad = dp(12);
         for (int i = 0; i < streams.size(); i++) {
